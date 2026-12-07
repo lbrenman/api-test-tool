@@ -37,6 +37,7 @@ module.exports = function platformRouter(ctx, { adminAuth } = {}) {
       uptimeSeconds: Math.round((Date.now() - STARTED) / 1000),
       time: new Date().toISOString(),
       baseUrl: ctx.baseUrl(req),
+      ...(ctx.baseUrl.aliases().length ? { baseUrlAliases: ctx.baseUrl.aliases().length } : {}),
       checks: { database: { driver: repo.name, ...db }, fileStore: { driver: files.store.name, ...store } },
       ...(req.profile ? { profile: req.profile.name } : {}),
       settings: {
