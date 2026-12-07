@@ -81,6 +81,7 @@ Use cases:
   - [GraphQL](#graphql)
   - [Mock LLM (OpenAI-compatible)](#mock-llm-openai-compatible)
   - [MCP server](#mcp-server)
+    - [Retail MCP server (/mcp/retail)](#retail-mcp-server-mcpretail)
     - [Tool access control (MCP)](#tool-access-control-mcp)
   - [A2A agent](#a2a-agent)
   - [S3-compatible API](#s3-compatible-api)
@@ -163,6 +164,7 @@ Fly.io, Render and Northflank are covered in [Deployment](#deployment).
 | **GraphQL** | `/graphql` over the same data: queries with offset pages and Relay connections (filters, sort, search), nested department/category/manager resolvers, CRUD mutations with merge-patch updates, and a live `changes` subscription over WebSocket (graphql-transport-ws). Field errors come back as HTTP 200 with partial data and `extensions.code`; auth, rate-limit and chaos errors keep their HTTP status. GraphQL-over-HTTP media types, introspection on/off, depth limit, injected field errors (`X-Force-GraphQL-Error`), SDL at `/graphql/schema.graphql`, GraphiQL in the browser and a query console in the dashboard. |
 | **Mock LLM** | An OpenAI-compatible API at `/llm/v1` for testing LLM connectors, proxies and cost tracking without a real model: `chat/completions` answers with vague, plausible prose (or JSON for `response_format`, or tool calls generated from each tool's JSON Schema) and reports `usage` with prompt tokens estimated from the request and a random number of completion tokens; `max_tokens` cuts with `finish_reason: "length"`, `reasoning_effort` adds reasoning tokens, `seed` makes it repeatable. Streaming (`chat.completion.chunk`, usage chunk, `[DONE]`) with stream chaos (`X-Force-Stream-Drop`, `X-Force-Stream-Error`), `embeddings` (deterministic unit vectors), `models`, OpenAI-shaped errors and `x-ratelimit-*` headers. Auth mode, chaos, rate limits and required headers apply as on `/v1`. |
 | **MCP server** | A mock MCP server at `/mcp` (Streamable HTTP) for MCP clients, agent platforms and MCP gateways. 22 tools that search, read and change the same employees, products, departments, categories and files (structured output, annotations, tool errors as `isError`), resources (`att://…`, templates, subscriptions), prompts and completions. Dual-era: protocol **2026-07-28** (stateless; `_meta` version and capabilities, `MCP-Protocol-Version` / `Mcp-Method` / `Mcp-Name` / `Mcp-Param-*` header checks with -32020, `server/discover`, `subscriptions/listen`, `resultType`, `ttlMs`/`cacheScope`) and **2025-11-25 / 2025-06-18 / 2025-03-26** clients (initialize, `Mcp-Session-Id`, GET stream, DELETE). JSON or SSE responses with progress notifications, MCP chaos (`X-Force-MCP-Error`), RFC 9728 protected resource metadata so OAuth-capable clients find the built-in OAuth server, and a console in the dashboard. |
+| **Retail MCP server** | A second MCP server at `/mcp/retail` (`mcp-retail-server` 0.1.0) for gateway and proxy demos: six customer-service tools (track and cancel orders, product availability over the same products, return and shipping policies, a support ticket), policy resources, order and product templates and prompts. Open by default (`MCP_RETAIL_AUTH`), so a gateway in front visibly adds the security; orders are canned so many people can share them. See [Retail MCP server](#retail-mcp-server-mcpretail). |
 | **MCP tool access control** | Which agent may call which MCP tool, as a reference for what a gateway in front of an MCP server enforces. Off by default (`MCP_TOOL_ACL`); on, every MCP request needs a base scope (`mcp:access`) and each `tools/call` the scope `tool:<name>` in the caller's JWT: a missing tool scope is a tool error (visible but denied), a missing base scope is 403 for everything (suspended). A one-click demo (`/p/tool-acl`, three agents as OAuth clients), a grant matrix, a try-it with real tokens and a live decision log on the dashboard's **Tool access** page. |
 | **A2A agent** | A mock [Agent2Agent](https://a2a-protocol.org) agent that answers plain-language questions about the same employees, products, departments and categories ("Who works in Engineering at level L5?", "products under $50 in stock", "how many employees?") and can change the data, with rule-based matching (no LLM, so answers repeat). A2A **1.0** over JSON-RPC and HTTP+JSON, and **0.3** for older clients; Agent Card at `/.well-known/agent-card.json` with skills and security schemes that follow the auth mode. Tasks go SUBMITTED → WORKING → COMPLETED with streamed `answer` (text) and `data` (JSON) artifacts; FAILED, REJECTED and INPUT_REQUIRED (delete confirmations) happen naturally. SendMessage (blocking or return-immediately), streaming, GetTask, ListTasks, CancelTask, SubscribeToTask, push notifications, the extended Agent Card, A2A error codes and chaos (`X-Force-A2A-Error`). |
 | **Outgoing webhooks** | Any number of webhooks that POST `{event, resource, resourceId, href, …}` to your URL when an employee, product, department or category is created, updated or deleted, or a file is uploaded, downloaded or deleted, through any protocol. Per webhook: resources, events, optional record data, HMAC signing secret and extra headers. Stored in the database (they survive restarts); every delivery is logged with the response, with Test and Resend buttons. |
@@ -280,6 +282,8 @@ Settings marked **restart** can only be set through the environment.
 | `MCP_SESSION_TTL_MINUTES` | `30` | Idle legacy sessions are dropped after this long |
 | `MCP_KEEPALIVE_SECONDS` | `15` | Keep-alive comment interval on open notification streams; 0 = off |
 | `MCP_TOOLS` | (blank) | Tools the server offers, comma separated; blank = all. Others are left out of `tools/list` and are unknown to `tools/call` |
+| `MCP_RETAIL_ENABLED` | `true` | Serve the retail MCP server (`mcp-retail-server`) at `/mcp/retail`. See [Retail MCP server](#retail-mcp-server-mcpretail) |
+| `MCP_RETAIL_AUTH` | `none` | Authentication on `/mcp/retail`: `none` = open whatever `AUTH_MODE` is (a gateway in front adds the security); `lab` = follows `AUTH_MODE` like every other API |
 | `MCP_TOOL_ACL` | `false` | Tool access control: every MCP request needs `MCP_TOOL_ACL_BASE_SCOPE` and each `tools/call` the scope `tool:<name>` (or `tool:*`) in the caller's JWT. See [Tool access control](#tool-access-control-mcp) |
 | `MCP_TOOL_ACL_BASE_SCOPE` | `mcp:access` | With tool access control on: the scope every MCP request needs (403 `insufficient_scope` without it); blank = none |
 | `A2A_ENABLED` | `true` | Serve the mock A2A agent at `/a2a` and its Agent Card at `/.well-known/agent-card.json` |
@@ -341,6 +345,7 @@ These prefixes are reserved: `/v1`, `/soap`, `/ws`, `/sse`, `/graphql`, `/odata`
 | `GET /llm` | Mock LLM summary: base URL, models, token range (open) |
 | `/llm/v1/chat/completions`, `/llm/v1/embeddings`, `/llm/v1/models` | OpenAI-compatible mock LLM (see [Mock LLM](#mock-llm-openai-compatible)) |
 | `POST /mcp` (and `GET`/`DELETE /mcp` with a legacy session) | Mock MCP server (see [MCP server](#mcp-server)) |
+| `POST /mcp/retail` (and `GET`/`DELETE` with a legacy session) | Retail customer-service MCP server, open by default (see [Retail MCP server](#retail-mcp-server-mcpretail)) |
 | `GET /.well-known/oauth-protected-resource/mcp` | Protected resource metadata (RFC 9728) for `/mcp` |
 | `POST /p/tool-acl/mcp` | The tool access control demo's MCP endpoint (see [Tool access control](#tool-access-control-mcp)); `/admin/api/tool-acl` sets it up |
 | `GET /.well-known/agent-card.json` (also `/a2a/.well-known/agent-card.json`; 0.3 card at `/a2a/v0.3/.well-known/agent-card.json`) | A2A Agent Card (open) |
@@ -1022,6 +1027,23 @@ curl -s "$B/mcp" $H -H 'Mcp-Method: tools/call' -H 'Mcp-Name: get_employee' \
 
 The dashboard's **Protocols** page holds the MCP settings and a console that sends any request as a 2026-07-28 client or as a session-based 2025 client (it initializes for you), showing streamed notifications and the result.
 
+### Retail MCP server (/mcp/retail)
+
+A second, small MCP server on the same transport: a retail customer-service server named `mcp-retail-server` (version `0.1.0`), for demos where a gateway exposes a remote MCP server as a secure proxy. It is **open by default** (`MCP_RETAIL_AUTH=none`: no credentials, whatever `AUTH_MODE` is), so the security the gateway adds is the visible difference. Rate limiting, `REQUIRED_HEADERS` and chaos still apply. `MCP_RETAIL_AUTH=lab` puts it behind `AUTH_MODE` like everything else; `MCP_RETAIL_ENABLED=false` (or `MCP_ENABLED=false`) turns it off. Both protocol eras work as on `/mcp`, with their own sessions.
+
+| Capability | What it offers |
+|---|---|
+| Tools | `cancel_my_order`, `check_product_availability` (by `productId`, `sku` or a name `query`, with a `quantity`), `contact_support` (returns a ticket number), `return_policy` (optionally for one `productId`: clearance items are final sale), `shipping_policy` (`domestic` / `international`), `track_order` (status, carrier, tracking number, events). |
+| Resources | `retail://policies/returns`, `retail://policies/shipping` (Markdown), `retail://support/contact`, `retail://orders/samples`; templates `retail://orders/{orderId}` and `retail://products/{productId}/availability`. |
+| Prompts | `order_status_update`, `help_with_return`, `product_recommendation`, with the order, policy or product embedded; `completion/complete` suggests order numbers and product ids. |
+
+Products are the lab's own, so availability matches `/v1/products` (a `PATCH` to `stockQty` shows up at once). **Orders are canned:** any `ORD-` plus five digits is an order computed from its number (status, items from the product list, carrier), the same for everyone and every call; dates move with the calendar. `ORD-10001` to `ORD-10006` cover the statuses: processing, pending payment, shipped, out for delivery, delivered, cancelled. `cancel_my_order` and `contact_support` answer as if they acted but store nothing, so a room full of people can cancel the same order without tripping over each other.
+
+```bash
+curl -s "$B/mcp/retail" $H -H 'Mcp-Method: tools/call' -H 'Mcp-Name: track_order' \
+  -d "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":{\"name\":\"track_order\",\"arguments\":{\"orderId\":\"ORD-10003\"},$META}}"
+```
+
 ### Tool access control (MCP)
 
 Which agent may call which tool. A gateway in front of an MCP server usually makes this decision; the MCP server can make it too, as a reference to demo or to compare a gateway against. It is **off by default** (`MCP_TOOL_ACL=false`), so a gateway under test does the enforcing, and it can be switched on globally or in a settings profile:
@@ -1427,7 +1449,7 @@ the facade spec in the **API tester** and pressing **Run all** contract-tests yo
 
 ## Postman and Newman
 
-- `postman/API-Test-Tool.postman_collection.json` has 241 requests with test scripts, covering:
+- `postman/API-Test-Tool.postman_collection.json` has 247 requests with test scripts, covering:
   - health, metrics, OpenAPI and discovery;
   - OAuth: token, introspect, revoke, error cases, and dynamic client registration (register, token for the new client, RFC 7592 read and delete, invalid metadata);
   - signed client assertions (RFC 7523): a `client_secret_jwt` token signed in the pre-request script, a replayed `jti`, a wrong audience, an assertion plus a secret, and a `private_key_jwt` client with a generated ES256 key pair;
@@ -1446,6 +1468,7 @@ the facade spec in the **API tester** and pressing **Run all** contract-tests yo
   - the S3-compatible API with Postman's AWS Signature auth: ListBuckets, HeadBucket, paged ListObjectsV2, put with metadata (MD5 ETag), head, get, Range, copy, delimiter listing, DeleteObjects, and NoSuchKey / NoSuchBucket / SignatureDoesNotMatch / AccessDenied / injected 503 errors (multipart uploads are covered by `npm test`);
   - the mock LLM: models, chat completions (usage, `max_tokens` → `length`, repeatable `seed`, tool calls, JSON output), streaming with a usage chunk and `[DONE]`, embeddings, and OpenAI-shaped errors (400, 404, injected 429);
   - the MCP server: server/discover, tools/list, tool calls (structured results, tool errors, an unknown tool), a header mismatch, an unsupported version, resources and prompts, a streamed progress call, and a legacy session (initialize, initialized, tools/list, DELETE);
+  - the retail MCP server (`/mcp/retail`) with no credentials in any mode: a legacy initialize naming `mcp-retail-server`, its six tools, `track_order`, `check_product_availability`, `cancel_my_order` and a policy resource;
   - MCP tool access control: the demo set up through the admin API, a token per agent, allowed and denied tool calls (tool errors), the suspended agent's 403, the decision log, and the switch off and on;
   - the A2A agent: both Agent Cards, a direct message, completed, failed, rejected and input-required tasks (answered "no" on the same task), GetTask, ListTasks, a streamed answer, errors, the HTTP+JSON binding and a 0.3 request;
   - headers and the inspector.
@@ -1557,7 +1580,7 @@ src/
     odata/             model ($metadata), $filter parser, query options
     s3/                S3-compatible API, SigV4 + aws-chunked
     llm/               OpenAI-compatible mock (generate.js: text, usage, seeded RNG)
-    mcp/               MCP server (catalog.js: tools, resources, prompts, completions)
+    mcp/               MCP server (catalog.js: tools, resources, prompts, completions; retail.js: /mcp/retail)
     a2a/               A2A agent (wire, agent, tasks, card)
   services/            seed, schemas, resources, query, paginate, dateFormat, files + fileStore/ (local, s3, meter),
                        sampleFiles, sampleIds, keys, oauth, cimd (client ID metadata documents), ca (lab CA for mTLS),

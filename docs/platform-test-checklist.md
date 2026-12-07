@@ -154,6 +154,14 @@ Give your platform's MCP client, agent or MCP gateway the server URL `B/mcp`. Cr
 - [ ] Tool access control at the gateway (if your platform has per-tool ACLs): set up the demo on the **Tool access** page, then switch it **off** so your gateway does the enforcing. Point the gateway's JWT validation at `B/.well-known/jwks.json` (issuer `B`, audience `api-test-tool`), proxy `B/p/tool-acl/mcp`, and use *Copy policy JSON* for its rules. With tokens for alice-agent, bob-agent and carol-agent: Alice calls all four tools, Bob is refused `get_employee` and `update_product`, Carol gets nothing; nothing reaches the decision log (off), and the Inspector shows only the calls the gateway let through. Then switch it **on** to compare the gateway's answers with this tool's.
 - [ ] Proxying: put your platform in front of `B/mcp` and repeat the checks through it. It must pass `Mcp-Session-Id` (session clients) or the `MCP-*` / `Mcp-*` headers (2026-07-28), and stream SSE responses chunk by chunk. Set `MCP_RESPONSE_MODE=sse` to force every answer onto a stream.
 
+### Retail MCP server behind a gateway (`B/mcp/retail`)
+
+The retail server (`mcp-retail-server` 0.1.0) is open by default, for showing what a gateway adds in front of a remote MCP server.
+
+- [ ] Register `B/mcp/retail` in your gateway as the upstream; it discovers 6 tools (cancel_my_order, check_product_availability, contact_support, return_policy, shipping_policy, track_order) with titles and descriptions, plus 4 resources, 2 resource templates and 3 prompts.
+- [ ] Through the gateway: `track_order` with `ORD-10003` (shipped, tracking number), `cancel_my_order` with `ORD-10001` (cancelled) and `ORD-10003` (not cancellable), `check_product_availability` with `productId: 1` matches `B/v1/products/1`.
+- [ ] The gateway's security works: a call to the gateway without its credentials is refused, while `B/mcp/retail` itself answers without any. On the Inspector, only calls the gateway let through arrive.
+
 ## A2A agent (your platform calls an A2A agent, or proxies one)
 
 Give your platform's A2A client, agent orchestrator or A2A gateway the Agent Card URL `B/.well-known/agent-card.json` (or the base URL `B`). Credentials follow the auth mode, as the card's `securitySchemes` describe. Warm up with the console on **Protocols → A2A** (each interface, streamed and not) before blaming the platform.

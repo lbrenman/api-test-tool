@@ -46,33 +46,47 @@ class RpcFailure extends Error {
   constructor(httpStatus, code, message, data) { super(message); this.httpStatus = httpStatus; this.code = code; this.data = data; }
 }
 
-module.exports = function mcpRouter(ctx) {
+// opts (for another server on the same transport, e.g. the retail server in retail.js; leave out for /mcp):
+//   catalog, serverInfo, instructions, endpoint (for messages), enabled() -> bool, disabledDetail,
+//   auth (middleware in place of AUTH_MODE), capabilities. Such a server has no MCP_TOOLS filter, no
+//   MCP_ALLOW_WRITES, no tool access control and no change notifications: those belong to /mcp.
+module.exports = function mcpRouter(ctx, opts = {}) {
   const { settings, baseUrl } = ctx;
-  const catalog = makeCatalog(ctx);
+  const primary = !opts.catalog;
+  const catalog = opts.catalog || makeCatalog(ctx);
+  const serverInfo = opts.serverInfo || SERVER_INFO;
+  const instructions = opts.instructions || INSTRUCTIONS;
+  const endpoint = opts.endpoint || '/mcp';
+  const enabled = opts.enabled || (() => settings.get('mcpEnabled'));
+  const disabledDetail = opts.disabledDetail || 'The MCP mock is disabled (MCP_ENABLED=false)';
   const sessions = new Map(); // legacy sessions: id -> { id, version, clientInfo, capabilities, logLevel, subscriptions:Set, streams:Set, lastSeen }
   const listeners = new Set(); // open notification streams: { filter(kind, uri) -> bool, send(notification) }
-  ctx.mcpSessions = sessions;
+  if (primary) ctx.mcpSessions = sessions;
 
-  const allowWrites = () => settings.get('mcpAllowWrites');
+  const allowWrites = () => (primary ? settings.get('mcpAllowWrites') : true);
   // MCP_TOOLS: the tools this server offers (blank = all); the others are unknown here.
-  const offered = () => { const l = String(settings.get('mcpTools') || '').split(/[\s,]+/).filter(Boolean); return l.length ? new Set(l) : null; };
+  const offered = () => { if (!primary) return null; const l = String(settings.get('mcpTools') || '').split(/[\s,]+/).filter(Boolean); return l.length ? new Set(l) : null; };
   const isOffered = (name) => { const o = offered(); return !o || o.has(name); };
-  const capabilities = () => ({ tools: { listChanged: true }, resources: { subscribe: true, listChanged: true }, prompts: { listChanged: false }, completions: {}, logging: {} });
+  const capabilities = () => opts.capabilities || ({ tools: { listChanged: true }, resources: { subscribe: true, listChanged: true }, prompts: { listChanged: false }, completions: {}, logging: {} });
+  const noAcl = { checkTool: () => null, checkRequest: () => null };
+  const toolAcl = primary ? ctx.toolAcl : noAcl;
 
   // ---- server -> client notifications (subscriptions/listen streams and legacy GET streams) ----
   function broadcast(kind, uri) {
     for (const l of listeners) { try { l.deliver(kind, uri); } catch { /* a closed stream */ } }
   }
-  ctx.events.on('change', (e) => {
-    broadcast('resource', `att://${e.resource}/${e.id}`);
-    if ((e.resource === 'departments' || e.resource === 'categories') && e.type !== 'updated') broadcast('resourcesList');
-  });
-  ctx.events.on('file', (e) => {
-    if (e.type === 'downloaded') return;
-    broadcast('resource', `att://files/${e.id}`);
-    broadcast('resourcesList');
-  });
-  settings.on('change', ({ key }) => { if (key === 'mcpAllowWrites' || key === 'mcpTools') broadcast('toolsList'); });
+  if (primary) {
+    ctx.events.on('change', (e) => {
+      broadcast('resource', `att://${e.resource}/${e.id}`);
+      if ((e.resource === 'departments' || e.resource === 'categories') && e.type !== 'updated') broadcast('resourcesList');
+    });
+    ctx.events.on('file', (e) => {
+      if (e.type === 'downloaded') return;
+      broadcast('resource', `att://files/${e.id}`);
+      broadcast('resourcesList');
+    });
+    settings.on('change', ({ key }) => { if (key === 'mcpAllowWrites' || key === 'mcpTools') broadcast('toolsList'); });
+  }
 
   const sweep = setInterval(() => {
     const ttl = settings.get('mcpSessionTtlMinutes') * 60000;
@@ -112,7 +126,7 @@ module.exports = function mcpRouter(ctx) {
 
   function decorate(method, result, era) {
     if (era !== 'modern') return result;
-    const out = { resultType: 'complete', ...result, _meta: { ...(result._meta || {}), [`${M}serverInfo`]: SERVER_INFO } };
+    const out = { resultType: 'complete', ...result, _meta: { ...(result._meta || {}), [`${M}serverInfo`]: serverInfo } };
     if (CACHE[method]) { out.ttlMs = CACHE[method][0]; out.cacheScope = CACHE[method][1]; }
     return out;
   }
@@ -126,7 +140,7 @@ module.exports = function mcpRouter(ctx) {
         if (typeof p.name !== 'string') throw new McpError(-32602, 'params.name (the tool name) is required');
         if (!isOffered(p.name)) throw new McpError(-32602, `Unknown tool: ${p.name}`);
         if (catalog.toolDef(p.name) && !(catalog.toolDef(p.name).write && !allowWrites())) {
-          const denied = ctx.toolAcl.checkTool(x.req, p.name); // MCP_TOOL_ACL: tool:<name> scope, else a tool error
+          const denied = toolAcl.checkTool(x.req, p.name); // MCP_TOOL_ACL: tool:<name> scope, else a tool error
           if (denied) return denied;
         }
         if (x.forced === 'tool') return { content: [{ type: 'text', text: 'Tool error forced by X-Force-MCP-Error: tool' }], isError: true };
@@ -188,7 +202,7 @@ module.exports = function mcpRouter(ctx) {
 
   r.use((req, res, next) => {
     req.errorFormat = 'jsonrpc';
-    if (!settings.get('mcpEnabled')) return sendProblem(req, res, 404, { detail: 'The MCP mock is disabled (MCP_ENABLED=false)', code: 'mcp-disabled' });
+    if (!enabled()) return sendProblem(req, res, 404, { detail: disabledDetail, code: 'mcp-disabled' });
     // Origin check (DNS rebinding protection): a browser Origin must be this server or one of CORS_ORIGINS.
     const origin = req.get('origin');
     const allowed = String(settings.get('corsOrigins') || '*').split(',').map((s) => s.trim());
@@ -205,7 +219,7 @@ module.exports = function mcpRouter(ctx) {
     req.requiredScope = def && def.write ? 'write' : 'read';
     next();
   };
-  const stack = protocolStack(ctx, { format: 'jsonrpc', body: [express.json({ limit: '10mb', type: ['application/json', 'application/*+json'], verify }), scope] });
+  const stack = protocolStack(ctx, { format: 'jsonrpc', body: [express.json({ limit: '10mb', type: ['application/json', 'application/*+json'], verify }), scope], auth: opts.auth });
 
   r.post('/', ...stack, async (req, res) => {
     const body = req.body;
@@ -221,7 +235,7 @@ module.exports = function mcpRouter(ctx) {
     }
     const { method } = body;
     // MCP_TOOL_ACL: every request needs the caller's JWT and the base scope (a suspended agent gets nothing through).
-    const blocked = ctx.toolAcl.checkRequest(req, method, method === 'tools/call' && isObj(body.params) && typeof body.params.name === 'string' ? body.params.name : undefined);
+    const blocked = toolAcl.checkRequest(req, method, method === 'tools/call' && isObj(body.params) && typeof body.params.name === 'string' ? body.params.name : undefined);
     if (blocked) {
       return sendProblem(req, res, blocked.status, { detail: blocked.detail, code: blocked.code, headers: { 'WWW-Authenticate': blocked.scope ? `Bearer realm="api-test-tool", error="insufficient_scope", scope="${blocked.scope}"` : 'Bearer realm="api-test-tool"' } });
     }
@@ -261,7 +275,7 @@ module.exports = function mcpRouter(ctx) {
       const version = LEGACY.includes(requested) ? requested : LEGACY[0];
       const sid = crypto.randomUUID();
       sessions.set(sid, { id: sid, version, clientInfo: params.clientInfo || null, capabilities: params.capabilities || {}, logLevel: null, subscriptions: new Set(), streams: new Set(), createdAt: new Date().toISOString(), lastSeen: Date.now() });
-      const result = { protocolVersion: version, capabilities: capabilities(), serverInfo: SERVER_INFO, instructions: INSTRUCTIONS };
+      const result = { protocolVersion: version, capabilities: capabilities(), serverInfo, instructions };
       const o = opener(req, res, { sse: settings.get('mcpResponseMode') === 'sse' && wantsSse(req) });
       return o.finish(200, { jsonrpc: '2.0', id, result }, { 'Mcp-Session-Id': sid });
     }
@@ -334,7 +348,7 @@ module.exports = function mcpRouter(ctx) {
         return reply(404, rpcError(id, -32601, `Method not found: ${method} is not part of protocol version ${MODERN}`));
       }
       if (method === 'server/discover') {
-        return reply(200, { jsonrpc: '2.0', id, result: decorate(method, { supportedVersions: SUPPORTED, capabilities: capabilities(), instructions: INSTRUCTIONS }, 'modern') });
+        return reply(200, { jsonrpc: '2.0', id, result: decorate(method, { supportedVersions: SUPPORTED, capabilities: capabilities(), instructions }, 'modern') });
       }
       if (method === 'subscriptions/listen') {
         const want = isObj(params.notifications) ? params.notifications : {};
@@ -425,8 +439,8 @@ module.exports = function mcpRouter(ctx) {
     return res.status(204).end();
   });
 
-  r.all('/', (req, res) => { res.setHeader('Allow', 'POST, GET, DELETE'); res.status(405).json({ jsonrpc: '2.0', id: null, error: { code: -32600, message: `${req.method} is not supported on /mcp` } }); });
-  r.use((req, res) => res.status(404).json({ jsonrpc: '2.0', id: null, error: { code: -32601, message: `No MCP endpoint at ${req.originalUrl.split('?')[0]}; the endpoint is /mcp` } }));
+  r.all('/', (req, res) => { res.setHeader('Allow', 'POST, GET, DELETE'); res.status(405).json({ jsonrpc: '2.0', id: null, error: { code: -32600, message: `${req.method} is not supported on ${endpoint}` } }); });
+  r.use((req, res) => res.status(404).json({ jsonrpc: '2.0', id: null, error: { code: -32601, message: `No MCP endpoint at ${req.originalUrl.split('?')[0]}; the endpoint is ${endpoint}` } }));
   return r;
 };
 
@@ -459,6 +473,21 @@ module.exports.wellKnown = function mcpWellKnown(ctx) {
     });
   });
   return r;
+};
+
+// /mcp/retail: the retail customer-service server (retail.js) on the same transport. Open by default
+// (MCP_RETAIL_AUTH=none), so a gateway placed in front of it is what adds the security.
+module.exports.retail = function retailRouter(ctx) {
+  const retail = require('./retail');
+  const { sharedAuth } = require('../../middleware/protocol');
+  const labAuth = sharedAuth(ctx);
+  return module.exports(ctx, {
+    catalog: retail.makeRetailCatalog(ctx), serverInfo: retail.SERVER_INFO, instructions: retail.INSTRUCTIONS, endpoint: '/mcp/retail',
+    enabled: () => ctx.settings.get('mcpEnabled') && ctx.settings.get('mcpRetailEnabled'),
+    disabledDetail: 'The retail MCP server is disabled (MCP_ENABLED or MCP_RETAIL_ENABLED is false)',
+    auth: (req, res, next) => (ctx.settings.get('mcpRetailAuth') === 'lab' ? labAuth(req, res, next) : next()),
+    capabilities: { tools: { listChanged: false }, resources: { subscribe: false, listChanged: false }, prompts: { listChanged: false }, completions: {}, logging: {} },
+  });
 };
 
 module.exports.MODERN = MODERN;
