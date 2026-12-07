@@ -7,7 +7,7 @@
   },
   "item": [
     {
-      "id": "att-007b",
+      "id": "att-007i",
       "name": "Set up the demo (admin API)",
       "request": {
         "method": "POST",
@@ -71,7 +71,7 @@
       ]
     },
     {
-      "id": "att-007c",
+      "id": "att-007j",
       "name": "Token for alice-agent (client_credentials)",
       "request": {
         "method": "POST",
@@ -130,7 +130,7 @@
       ]
     },
     {
-      "id": "att-007d",
+      "id": "att-007k",
       "name": "Token for bob-agent (client_credentials)",
       "request": {
         "method": "POST",
@@ -189,7 +189,7 @@
       ]
     },
     {
-      "id": "att-007e",
+      "id": "att-007l",
       "name": "Token for carol-agent (client_credentials)",
       "request": {
         "method": "POST",
@@ -248,7 +248,7 @@
       ]
     },
     {
-      "id": "att-007f",
+      "id": "att-007m",
       "name": "Bob: tools/list → the 4 demo tools",
       "request": {
         "method": "POST",
@@ -317,7 +317,7 @@
       ]
     },
     {
-      "id": "att-007g",
+      "id": "att-007n",
       "name": "Alice: get_employee (salary) → allowed",
       "request": {
         "method": "POST",
@@ -391,7 +391,7 @@
       ]
     },
     {
-      "id": "att-007h",
+      "id": "att-007o",
       "name": "Alice: update_product → allowed",
       "request": {
         "method": "POST",
@@ -464,7 +464,7 @@
       ]
     },
     {
-      "id": "att-007i",
+      "id": "att-007p",
       "name": "Bob: search_employees → allowed",
       "request": {
         "method": "POST",
@@ -537,7 +537,7 @@
       ]
     },
     {
-      "id": "att-007j",
+      "id": "att-007q",
       "name": "Bob: get_employee → denied (tool error)",
       "request": {
         "method": "POST",
@@ -610,7 +610,7 @@
       ]
     },
     {
-      "id": "att-007k",
+      "id": "att-007r",
       "name": "Bob: update_product → denied (tool error)",
       "request": {
         "method": "POST",
@@ -683,7 +683,7 @@
       ]
     },
     {
-      "id": "att-007l",
+      "id": "att-007s",
       "name": "Carol (suspended): tools/list → 403",
       "request": {
         "method": "POST",
@@ -753,7 +753,7 @@
       ]
     },
     {
-      "id": "att-007m",
+      "id": "att-007t",
       "name": "Carol (suspended): search_employees → 403",
       "request": {
         "method": "POST",
@@ -827,7 +827,7 @@
       ]
     },
     {
-      "id": "att-007n",
+      "id": "att-007u",
       "name": "Decision log shows Bob denied get_employee",
       "request": {
         "method": "GET",
@@ -875,7 +875,7 @@
       ]
     },
     {
-      "id": "att-007o",
+      "id": "att-007v",
       "name": "Turn access control off (a gateway enforces)",
       "request": {
         "method": "PATCH",
@@ -937,7 +937,7 @@
       ]
     },
     {
-      "id": "att-007p",
+      "id": "att-007w",
       "name": "Off: Bob get_employee → allowed",
       "request": {
         "method": "POST",
@@ -1010,7 +1010,7 @@
       ]
     },
     {
-      "id": "att-007q",
+      "id": "att-007x",
       "name": "Turn access control back on",
       "request": {
         "method": "PATCH",

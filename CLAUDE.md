@@ -158,6 +158,13 @@ Leor also runs a Fly.io copy by hand (`fly deploy`), not from CI; see `docs/deci
   clients (`alice-agent`, `bob-agent`, `carol-agent`): their scopes are the grants. `MCP_TOOLS` filters the offered tools.
   The Postman folder and the standalone `postman/Tool-Access-Control.postman_collection.json` come from `toolAclItems()` in
   `scripts/build-postman.js`; they call `{{rootUrl}}` and carry their own credentials (independent of `{{authMode}}`).
+- **Retail MCP server** `/mcp/retail` (`src/protocols/mcp/retail.js`, `mcp-retail-server` 0.1.0): a second catalog on the same
+  transport, `mcpRouter.retail(ctx)` = `mcpRouter(ctx, opts)` with its own catalog, serverInfo, sessions and an auth override.
+  Mounted **before** `/mcp`. Open by default (`MCP_RETAIL_AUTH=none`, for gateway/proxy demos); `lab` follows `AUTH_MODE`
+  via `sharedAuth(ctx)` from `protocol.js`. Products are live (`ctx.resources`); orders are a pure function of the order number
+  (seeded RNG), and cancel/support store nothing, so a workshop room can share them. `MCP_TOOLS`, `MCP_ALLOW_WRITES`, tool
+  access control and change notifications apply to `/mcp` only (`primary` in the router). Postman folder `Retail MCP server`
+  sends no credentials (`isApi` matches `/mcp` exactly), and neither do the guide curls (`plain()`).
 - **Telemetry:** `src/middleware/telemetry.js` is mounted right after `requestId` (before profile routing, so every
   request is measured, rejected ones included) and calls `ctx.telemetry.begin/end` (`src/services/telemetry.js`). The
   protocol label reuses the inspector's `apiKind`, plus `platform`/`admin`/`ui`/`inspector`; routes are templated

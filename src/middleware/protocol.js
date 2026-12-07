@@ -56,4 +56,7 @@ function protocolStack(ctx, { format = 'problem', body, auth } = {}) {
   ];
 }
 
-module.exports = { protocolStack, errorFormat };
+// The shared AUTH_MODE middleware, for an auth override that only sometimes applies it (MCP_RETAIL_AUTH).
+const sharedAuth = (ctx) => shared(ctx).auth;
+
+module.exports = { protocolStack, errorFormat, sharedAuth };

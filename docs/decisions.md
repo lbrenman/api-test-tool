@@ -33,6 +33,14 @@ The app was first built from a written spec (not in the repo). These choices dif
 - "Mock from spec" serves a spec's examples under `/mock/<name>` through inspector rules.
 - **OData:** property names match `/v1` (camelCase), timestamps are always ISO, `Employee.metadata` is not modelled;
   `$batch`, `$apply`, `$compute` and deep insert return 501. v2 is not built.
+- **Retail MCP server** (`/mcp/retail`, `mcp-retail-server` 0.1.0) is **open by default** (`MCP_RETAIL_AUTH=none`),
+  the only API that ignores `AUTH_MODE` without its own scheme: it exists for demos where a gateway exposes a remote
+  MCP server as a secure proxy, and the security the gateway adds should be the visible difference. Rate limit,
+  required headers and chaos still apply. It reads products only; orders, cancellations and support tickets are
+  computed from their inputs and never stored, so a workshop room can share the same orders. Switch it off
+  (`MCP_RETAIL_ENABLED=false`) or set `MCP_RETAIL_AUTH=lab` on a deployment where open product reads matter.
+  It reuses the `/mcp` transport (`mcpRouter(ctx, opts)` with its own catalog in `retail.js`); `MCP_TOOLS`,
+  `MCP_ALLOW_WRITES`, tool access control and change notifications belong to `/mcp` only.
 - **S3 API:** one bucket, path-style only (virtual-host only if DNS allows), objects keyed by file name or the S3 key
   given on upload (stored as `file.s3.key`). Files uploaded through other protocols have a SHA-256 ETag, S3 uploads
   an MD5 ETag. Multipart parts ≥ 5 MiB except the last, kept on local disk under `<data>/s3-multipart`. Versioning,

@@ -208,6 +208,8 @@ async function createApp(opts = {}) {
   // OpenAI-compatible mock LLM (base URL /llm/v1): chat completions with random token usage, embeddings, models.
   app.use('/llm', llmRouter(ctx));
   // Mock MCP server (Streamable HTTP; 2026-07-28 stateless and 2025-xx session clients) over the same data.
+  // Retail customer-service MCP server (open by default, for gateway/proxy demos); mounted first so /mcp doesn't claim it.
+  app.use('/mcp/retail', mcpRouter.retail(ctx));
   app.use('/mcp', mcpRouter(ctx));
   // Mock A2A agent (1.0 JSON-RPC and HTTP+JSON, and 0.3) answering questions about the same data.
   app.use('/a2a', a2aRouter(ctx));

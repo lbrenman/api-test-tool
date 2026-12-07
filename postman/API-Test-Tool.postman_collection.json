@@ -7011,11 +7011,362 @@
       "description": "Mock MCP server at /mcp: protocol 2026-07-28 requests (with the required headers) and a 2025-11-25 session. Uses the active auth mode."
     },
     {
-      "id": "att-0058",
-      "name": "Tool access control (MCP)",
+      "id": "att-004y",
+      "name": "Retail MCP server",
       "item": [
         {
           "id": "att-004s",
+          "name": "Legacy: initialize names mcp-retail-server",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json, text/event-stream"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/mcp/retail",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "mcp",
+                "retail"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 1,\n  \"method\": \"initialize\",\n  \"params\": {\n    \"protocolVersion\": \"2025-06-18\",\n    \"capabilities\": {},\n    \"clientInfo\": {\n      \"name\": \"postman\",\n      \"version\": \"1\"\n    }\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('mcp-retail-server 0.1.0 with a session', () => { const r = pm.response.json().result; pm.expect(r.serverInfo.name).to.eql('mcp-retail-server'); pm.expect(r.serverInfo.version).to.eql('0.1.0'); pm.expect(pm.response.headers.get('Mcp-Session-Id')).to.be.ok; });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "att-004t",
+          "name": "tools/list (no credentials)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json, text/event-stream"
+              },
+              {
+                "key": "MCP-Protocol-Version",
+                "value": "2026-07-28"
+              },
+              {
+                "key": "Mcp-Method",
+                "value": "tools/list"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/mcp/retail",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "mcp",
+                "retail"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 1,\n  \"method\": \"tools/list\",\n  \"params\": {\n    \"_meta\": {\n      \"io.modelcontextprotocol/protocolVersion\": \"2026-07-28\",\n      \"io.modelcontextprotocol/clientCapabilities\": {},\n      \"io.modelcontextprotocol/clientInfo\": {\n        \"name\": \"postman\",\n        \"version\": \"1\"\n      }\n    }\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('the six retail tools', () => pm.expect(pm.response.json().result.tools.map((t) => t.name).sort()).to.eql(['cancel_my_order', 'check_product_availability', 'contact_support', 'return_policy', 'shipping_policy', 'track_order']));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "att-004u",
+          "name": "track_order",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json, text/event-stream"
+              },
+              {
+                "key": "MCP-Protocol-Version",
+                "value": "2026-07-28"
+              },
+              {
+                "key": "Mcp-Method",
+                "value": "tools/call"
+              },
+              {
+                "key": "Mcp-Name",
+                "value": "track_order"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/mcp/retail",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "mcp",
+                "retail"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 1,\n  \"method\": \"tools/call\",\n  \"params\": {\n    \"name\": \"track_order\",\n    \"arguments\": {\n      \"orderId\": \"ORD-10003\"\n    },\n    \"_meta\": {\n      \"io.modelcontextprotocol/protocolVersion\": \"2026-07-28\",\n      \"io.modelcontextprotocol/clientCapabilities\": {},\n      \"io.modelcontextprotocol/clientInfo\": {\n        \"name\": \"postman\",\n        \"version\": \"1\"\n      }\n    }\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('shipped with tracking', () => { const s = pm.response.json().result.structuredContent; pm.expect(s.status).to.eql('shipped'); pm.expect(s.trackingNumber).to.be.a('string'); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "att-004v",
+          "name": "check_product_availability",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json, text/event-stream"
+              },
+              {
+                "key": "MCP-Protocol-Version",
+                "value": "2026-07-28"
+              },
+              {
+                "key": "Mcp-Method",
+                "value": "tools/call"
+              },
+              {
+                "key": "Mcp-Name",
+                "value": "check_product_availability"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/mcp/retail",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "mcp",
+                "retail"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 1,\n  \"method\": \"tools/call\",\n  \"params\": {\n    \"name\": \"check_product_availability\",\n    \"arguments\": {\n      \"productId\": 1\n    },\n    \"_meta\": {\n      \"io.modelcontextprotocol/protocolVersion\": \"2026-07-28\",\n      \"io.modelcontextprotocol/clientCapabilities\": {},\n      \"io.modelcontextprotocol/clientInfo\": {\n        \"name\": \"postman\",\n        \"version\": \"1\"\n      }\n    }\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('product 1 from the lab data', () => { const s = pm.response.json().result.structuredContent; pm.expect(s.productId).to.eql(1); pm.expect(s.status).to.be.oneOf(['in_stock', 'low_stock', 'out_of_stock', 'discontinued']); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "att-004w",
+          "name": "cancel_my_order (canned)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json, text/event-stream"
+              },
+              {
+                "key": "MCP-Protocol-Version",
+                "value": "2026-07-28"
+              },
+              {
+                "key": "Mcp-Method",
+                "value": "tools/call"
+              },
+              {
+                "key": "Mcp-Name",
+                "value": "cancel_my_order"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/mcp/retail",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "mcp",
+                "retail"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 1,\n  \"method\": \"tools/call\",\n  \"params\": {\n    \"name\": \"cancel_my_order\",\n    \"arguments\": {\n      \"orderId\": \"ORD-10001\"\n    },\n    \"_meta\": {\n      \"io.modelcontextprotocol/protocolVersion\": \"2026-07-28\",\n      \"io.modelcontextprotocol/clientCapabilities\": {},\n      \"io.modelcontextprotocol/clientInfo\": {\n        \"name\": \"postman\",\n        \"version\": \"1\"\n      }\n    }\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('cancelled', () => pm.expect(pm.response.json().result.structuredContent.cancelled).to.eql(true));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "att-004x",
+          "name": "resources/read return policy",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json, text/event-stream"
+              },
+              {
+                "key": "MCP-Protocol-Version",
+                "value": "2026-07-28"
+              },
+              {
+                "key": "Mcp-Method",
+                "value": "resources/read"
+              },
+              {
+                "key": "Mcp-Name",
+                "value": "retail://policies/returns"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/mcp/retail",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "mcp",
+                "retail"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"jsonrpc\": \"2.0\",\n  \"id\": 1,\n  \"method\": \"resources/read\",\n  \"params\": {\n    \"uri\": \"retail://policies/returns\",\n    \"_meta\": {\n      \"io.modelcontextprotocol/protocolVersion\": \"2026-07-28\",\n      \"io.modelcontextprotocol/clientCapabilities\": {},\n      \"io.modelcontextprotocol/clientInfo\": {\n        \"name\": \"postman\",\n        \"version\": \"1\"\n      }\n    }\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('markdown policy', () => pm.expect(pm.response.json().result.contents[0].text).to.include('# Return policy'));"
+                ]
+              }
+            }
+          ]
+        }
+      ],
+      "description": "Retail customer-service MCP server at /mcp/retail (mcp-retail-server 0.1.0). Open by default: no credentials in any auth mode."
+    },
+    {
+      "id": "att-005f",
+      "name": "Tool access control (MCP)",
+      "item": [
+        {
+          "id": "att-004z",
           "name": "Set up the demo (admin API)",
           "request": {
             "method": "POST",
@@ -7066,7 +7417,7 @@
           ]
         },
         {
-          "id": "att-004t",
+          "id": "att-0050",
           "name": "Token for alice-agent (client_credentials)",
           "request": {
             "method": "POST",
@@ -7125,7 +7476,7 @@
           ]
         },
         {
-          "id": "att-004u",
+          "id": "att-0051",
           "name": "Token for bob-agent (client_credentials)",
           "request": {
             "method": "POST",
@@ -7184,7 +7535,7 @@
           ]
         },
         {
-          "id": "att-004v",
+          "id": "att-0052",
           "name": "Token for carol-agent (client_credentials)",
           "request": {
             "method": "POST",
@@ -7243,7 +7594,7 @@
           ]
         },
         {
-          "id": "att-004w",
+          "id": "att-0053",
           "name": "Bob: tools/list → the 4 demo tools",
           "request": {
             "method": "POST",
@@ -7312,7 +7663,7 @@
           ]
         },
         {
-          "id": "att-004x",
+          "id": "att-0054",
           "name": "Alice: get_employee (salary) → allowed",
           "request": {
             "method": "POST",
@@ -7386,7 +7737,7 @@
           ]
         },
         {
-          "id": "att-004y",
+          "id": "att-0055",
           "name": "Alice: update_product → allowed",
           "request": {
             "method": "POST",
@@ -7459,7 +7810,7 @@
           ]
         },
         {
-          "id": "att-004z",
+          "id": "att-0056",
           "name": "Bob: search_employees → allowed",
           "request": {
             "method": "POST",
@@ -7532,7 +7883,7 @@
           ]
         },
         {
-          "id": "att-0050",
+          "id": "att-0057",
           "name": "Bob: get_employee → denied (tool error)",
           "request": {
             "method": "POST",
@@ -7605,7 +7956,7 @@
           ]
         },
         {
-          "id": "att-0051",
+          "id": "att-0058",
           "name": "Bob: update_product → denied (tool error)",
           "request": {
             "method": "POST",
@@ -7678,7 +8029,7 @@
           ]
         },
         {
-          "id": "att-0052",
+          "id": "att-0059",
           "name": "Carol (suspended): tools/list → 403",
           "request": {
             "method": "POST",
@@ -7748,7 +8099,7 @@
           ]
         },
         {
-          "id": "att-0053",
+          "id": "att-005a",
           "name": "Carol (suspended): search_employees → 403",
           "request": {
             "method": "POST",
@@ -7822,7 +8173,7 @@
           ]
         },
         {
-          "id": "att-0054",
+          "id": "att-005b",
           "name": "Decision log shows Bob denied get_employee",
           "request": {
             "method": "GET",
@@ -7857,7 +8208,7 @@
           ]
         },
         {
-          "id": "att-0055",
+          "id": "att-005c",
           "name": "Turn access control off (a gateway enforces)",
           "request": {
             "method": "PATCH",
@@ -7906,7 +8257,7 @@
           ]
         },
         {
-          "id": "att-0056",
+          "id": "att-005d",
           "name": "Off: Bob get_employee → allowed",
           "request": {
             "method": "POST",
@@ -7979,7 +8330,7 @@
           ]
         },
         {
-          "id": "att-0057",
+          "id": "att-005e",
           "name": "Turn access control back on",
           "request": {
             "method": "PATCH",
@@ -8031,11 +8382,11 @@
       "description": "Which agent can call which MCP tool: the /p/tool-acl profile (jwt auth, 4 tools, MCP_TOOL_ACL on) and three agents whose OAuth scopes are their grants. Every MCP request needs mcp:access; each tools/call needs tool:<name>. Requests carry their own credentials, independent of {{authMode}}."
     },
     {
-      "id": "att-005q",
+      "id": "att-005x",
       "name": "A2A agent",
       "item": [
         {
-          "id": "att-0059",
+          "id": "att-005g",
           "name": "Agent Card (1.0)",
           "request": {
             "method": "GET",
@@ -8065,7 +8416,7 @@
           ]
         },
         {
-          "id": "att-005a",
+          "id": "att-005h",
           "name": "Agent Card (0.3)",
           "request": {
             "method": "GET",
@@ -8097,7 +8448,7 @@
           ]
         },
         {
-          "id": "att-005b",
+          "id": "att-005i",
           "name": "SendMessage: greeting → direct Message",
           "request": {
             "method": "POST",
@@ -8144,7 +8495,7 @@
           ]
         },
         {
-          "id": "att-005c",
+          "id": "att-005j",
           "name": "SendMessage: question → COMPLETED task",
           "request": {
             "method": "POST",
@@ -8193,7 +8544,7 @@
           ]
         },
         {
-          "id": "att-005d",
+          "id": "att-005k",
           "name": "GetTask",
           "request": {
             "method": "POST",
@@ -8240,7 +8591,7 @@
           ]
         },
         {
-          "id": "att-005e",
+          "id": "att-005l",
           "name": "ListTasks",
           "request": {
             "method": "POST",
@@ -8287,7 +8638,7 @@
           ]
         },
         {
-          "id": "att-005f",
+          "id": "att-005m",
           "name": "Missing record → FAILED",
           "request": {
             "method": "POST",
@@ -8334,7 +8685,7 @@
           ]
         },
         {
-          "id": "att-005g",
+          "id": "att-005n",
           "name": "Out of scope → REJECTED",
           "request": {
             "method": "POST",
@@ -8381,7 +8732,7 @@
           ]
         },
         {
-          "id": "att-005h",
+          "id": "att-005o",
           "name": "Delete product → INPUT_REQUIRED",
           "request": {
             "method": "POST",
@@ -8429,7 +8780,7 @@
           ]
         },
         {
-          "id": "att-005i",
+          "id": "att-005p",
           "name": "Answer \"no\" on the same task → REJECTED",
           "request": {
             "method": "POST",
@@ -8476,7 +8827,7 @@
           ]
         },
         {
-          "id": "att-005j",
+          "id": "att-005q",
           "name": "Streamed answer",
           "request": {
             "method": "POST",
@@ -8526,7 +8877,7 @@
           ]
         },
         {
-          "id": "att-005k",
+          "id": "att-005r",
           "name": "Unknown task → -32001",
           "request": {
             "method": "POST",
@@ -8573,7 +8924,7 @@
           ]
         },
         {
-          "id": "att-005l",
+          "id": "att-005s",
           "name": "No A2A-Version header means 0.3 → -32601",
           "request": {
             "method": "POST",
@@ -8617,7 +8968,7 @@
           ]
         },
         {
-          "id": "att-005m",
+          "id": "att-005t",
           "name": "HTTP+JSON: message:send",
           "request": {
             "method": "POST",
@@ -8666,7 +9017,7 @@
           ]
         },
         {
-          "id": "att-005n",
+          "id": "att-005u",
           "name": "HTTP+JSON: unknown task → 404 google.rpc.Status",
           "request": {
             "method": "GET",
@@ -8703,7 +9054,7 @@
           ]
         },
         {
-          "id": "att-005o",
+          "id": "att-005v",
           "name": "A2A 0.3: message/send",
           "request": {
             "method": "POST",
@@ -8747,7 +9098,7 @@
           ]
         },
         {
-          "id": "att-005p",
+          "id": "att-005w",
           "name": "Forced failure",
           "request": {
             "method": "POST",
@@ -8801,11 +9152,11 @@
       "description": "Mock A2A agent: Agent Cards, A2A 1.0 JSON-RPC and HTTP+JSON, and 0.3. Uses the active auth mode."
     },
     {
-      "id": "att-0066",
+      "id": "att-006d",
       "name": "GraphQL",
       "item": [
         {
-          "id": "att-005r",
+          "id": "att-005y",
           "name": "SDL (always open)",
           "request": {
             "method": "GET",
@@ -8836,7 +9187,7 @@
           ]
         },
         {
-          "id": "att-005s",
+          "id": "att-005z",
           "name": "Query: offset page with nested department",
           "request": {
             "method": "POST",
@@ -8881,7 +9232,7 @@
           ]
         },
         {
-          "id": "att-005t",
+          "id": "att-0060",
           "name": "Query over GET",
           "request": {
             "method": "GET",
@@ -8917,7 +9268,7 @@
           ]
         },
         {
-          "id": "att-005u",
+          "id": "att-0061",
           "name": "Relay connection: first page",
           "request": {
             "method": "POST",
@@ -8961,7 +9312,7 @@
           ]
         },
         {
-          "id": "att-005v",
+          "id": "att-0062",
           "name": "Relay connection: next page",
           "request": {
             "method": "POST",
@@ -9005,7 +9356,7 @@
           ]
         },
         {
-          "id": "att-005w",
+          "id": "att-0063",
           "name": "Filter and sort",
           "request": {
             "method": "POST",
@@ -9049,7 +9400,7 @@
           ]
         },
         {
-          "id": "att-005x",
+          "id": "att-0064",
           "name": "Mutation: create department",
           "request": {
             "method": "POST",
@@ -9093,7 +9444,7 @@
           ]
         },
         {
-          "id": "att-005y",
+          "id": "att-0065",
           "name": "Mutation: update (merge patch)",
           "request": {
             "method": "POST",
@@ -9137,7 +9488,7 @@
           ]
         },
         {
-          "id": "att-005z",
+          "id": "att-0066",
           "name": "Mutation: delete",
           "request": {
             "method": "POST",
@@ -9181,7 +9532,7 @@
           ]
         },
         {
-          "id": "att-0060",
+          "id": "att-0067",
           "name": "Not found → field error NOT_FOUND (HTTP 200)",
           "request": {
             "method": "POST",
@@ -9225,7 +9576,7 @@
           ]
         },
         {
-          "id": "att-0061",
+          "id": "att-0068",
           "name": "Validation → BAD_USER_INPUT with field errors",
           "request": {
             "method": "POST",
@@ -9269,7 +9620,7 @@
           ]
         },
         {
-          "id": "att-0062",
+          "id": "att-0069",
           "name": "Invalid query → 400 with graphql-response+json",
           "request": {
             "method": "POST",
@@ -9318,7 +9669,7 @@
           ]
         },
         {
-          "id": "att-0063",
+          "id": "att-006a",
           "name": "Injected field error → partial data",
           "request": {
             "method": "POST",
@@ -9365,7 +9716,7 @@
           ]
         },
         {
-          "id": "att-0064",
+          "id": "att-006b",
           "name": "Mutation over GET → 405",
           "request": {
             "method": "GET",
@@ -9401,7 +9752,7 @@
           ]
         },
         {
-          "id": "att-0065",
+          "id": "att-006c",
           "name": "X-Force-Error: 503 → errors with the real status",
           "request": {
             "method": "POST",
@@ -9450,11 +9801,11 @@
       ]
     },
     {
-      "id": "att-006p",
+      "id": "att-006w",
       "name": "OData v4",
       "item": [
         {
-          "id": "att-0067",
+          "id": "att-006e",
           "name": "Service document (open)",
           "request": {
             "method": "GET",
@@ -9484,7 +9835,7 @@
           ]
         },
         {
-          "id": "att-0068",
+          "id": "att-006f",
           "name": "$metadata (open)",
           "request": {
             "method": "GET",
@@ -9517,7 +9868,7 @@
           ]
         },
         {
-          "id": "att-0069",
+          "id": "att-006g",
           "name": "Filter, select, orderby, count",
           "request": {
             "method": "GET",
@@ -9567,7 +9918,7 @@
           ]
         },
         {
-          "id": "att-006a",
+          "id": "att-006h",
           "name": "Functions and lambda",
           "request": {
             "method": "GET",
@@ -9608,7 +9959,7 @@
           ]
         },
         {
-          "id": "att-006b",
+          "id": "att-006i",
           "name": "Expand with nested options",
           "request": {
             "method": "GET",
@@ -9645,7 +9996,7 @@
           ]
         },
         {
-          "id": "att-006c",
+          "id": "att-006j",
           "name": "$count",
           "request": {
             "method": "GET",
@@ -9683,7 +10034,7 @@
           ]
         },
         {
-          "id": "att-006d",
+          "id": "att-006k",
           "name": "Property value",
           "request": {
             "method": "GET",
@@ -9717,7 +10068,7 @@
           ]
         },
         {
-          "id": "att-006e",
+          "id": "att-006l",
           "name": "Reset the paging walker",
           "request": {
             "method": "GET",
@@ -9746,7 +10097,7 @@
           ]
         },
         {
-          "id": "att-006f",
+          "id": "att-006m",
           "name": "Server paging: follow @odata.nextLink to the end",
           "request": {
             "method": "GET",
@@ -9787,7 +10138,7 @@
           ]
         },
         {
-          "id": "att-006g",
+          "id": "att-006n",
           "name": "Create employee with @odata.bind",
           "request": {
             "method": "POST",
@@ -9832,7 +10183,7 @@
           ]
         },
         {
-          "id": "att-006h",
+          "id": "att-006o",
           "name": "PATCH with a stale If-Match → 412",
           "request": {
             "method": "PATCH",
@@ -9882,7 +10233,7 @@
           ]
         },
         {
-          "id": "att-006i",
+          "id": "att-006p",
           "name": "PATCH with If-Match → 204",
           "request": {
             "method": "PATCH",
@@ -9930,7 +10281,7 @@
           ]
         },
         {
-          "id": "att-006j",
+          "id": "att-006q",
           "name": "PATCH return=representation → 200",
           "request": {
             "method": "PATCH",
@@ -9979,7 +10330,7 @@
           ]
         },
         {
-          "id": "att-006k",
+          "id": "att-006r",
           "name": "DELETE → 204",
           "request": {
             "method": "DELETE",
@@ -10009,7 +10360,7 @@
           ]
         },
         {
-          "id": "att-006l",
+          "id": "att-006s",
           "name": "Deleted → 404",
           "request": {
             "method": "GET",
@@ -10041,7 +10392,7 @@
           ]
         },
         {
-          "id": "att-006m",
+          "id": "att-006t",
           "name": "Unknown property in $filter → 400",
           "request": {
             "method": "GET",
@@ -10079,7 +10430,7 @@
           ]
         },
         {
-          "id": "att-006n",
+          "id": "att-006u",
           "name": "Validation → 422 with details",
           "request": {
             "method": "POST",
@@ -10126,7 +10477,7 @@
           ]
         },
         {
-          "id": "att-006o",
+          "id": "att-006v",
           "name": "X-Force-Error: 503 → OData error",
           "request": {
             "method": "GET",
@@ -10171,11 +10522,11 @@
       ]
     },
     {
-      "id": "att-0077",
+      "id": "att-007e",
       "name": "S3-compatible API",
       "item": [
         {
-          "id": "att-006q",
+          "id": "att-006x",
           "name": "ListBuckets",
           "request": {
             "method": "GET",
@@ -10228,7 +10579,7 @@
           ]
         },
         {
-          "id": "att-006r",
+          "id": "att-006y",
           "name": "HeadBucket",
           "request": {
             "method": "HEAD",
@@ -10282,7 +10633,7 @@
           ]
         },
         {
-          "id": "att-006s",
+          "id": "att-006z",
           "name": "ListObjectsV2 (page of 3)",
           "request": {
             "method": "GET",
@@ -10348,7 +10699,7 @@
           ]
         },
         {
-          "id": "att-006t",
+          "id": "att-0070",
           "name": "ListObjectsV2 (next page)",
           "request": {
             "method": "GET",
@@ -10416,7 +10767,7 @@
           ]
         },
         {
-          "id": "att-006u",
+          "id": "att-0071",
           "name": "PutObject with metadata",
           "request": {
             "method": "PUT",
@@ -10485,7 +10836,7 @@
           ]
         },
         {
-          "id": "att-006v",
+          "id": "att-0072",
           "name": "HeadObject",
           "request": {
             "method": "HEAD",
@@ -10542,7 +10893,7 @@
           ]
         },
         {
-          "id": "att-006w",
+          "id": "att-0073",
           "name": "GetObject",
           "request": {
             "method": "GET",
@@ -10599,7 +10950,7 @@
           ]
         },
         {
-          "id": "att-006x",
+          "id": "att-0074",
           "name": "GetObject with Range → 206",
           "request": {
             "method": "GET",
@@ -10661,7 +11012,7 @@
           ]
         },
         {
-          "id": "att-006y",
+          "id": "att-0075",
           "name": "CopyObject",
           "request": {
             "method": "PUT",
@@ -10723,7 +11074,7 @@
           ]
         },
         {
-          "id": "att-006z",
+          "id": "att-0076",
           "name": "List a \"folder\" with a delimiter",
           "request": {
             "method": "GET",
@@ -10792,7 +11143,7 @@
           ]
         },
         {
-          "id": "att-0070",
+          "id": "att-0077",
           "name": "The copy is in the file pool (/v1/files)",
           "request": {
             "method": "GET",
@@ -10828,7 +11179,7 @@
           ]
         },
         {
-          "id": "att-0071",
+          "id": "att-0078",
           "name": "DeleteObjects",
           "request": {
             "method": "POST",
@@ -10897,7 +11248,7 @@
           ]
         },
         {
-          "id": "att-0072",
+          "id": "att-0079",
           "name": "Deleted → 404 NoSuchKey",
           "request": {
             "method": "GET",
@@ -10954,7 +11305,7 @@
           ]
         },
         {
-          "id": "att-0073",
+          "id": "att-007a",
           "name": "Unknown bucket → 404 NoSuchBucket",
           "request": {
             "method": "GET",
@@ -11015,7 +11366,7 @@
           ]
         },
         {
-          "id": "att-0074",
+          "id": "att-007b",
           "name": "Wrong secret → 403 SignatureDoesNotMatch",
           "request": {
             "method": "GET",
@@ -11076,7 +11427,7 @@
           ]
         },
         {
-          "id": "att-0075",
+          "id": "att-007c",
           "name": "Unsigned → 403 AccessDenied",
           "request": {
             "method": "GET",
@@ -11110,7 +11461,7 @@
           ]
         },
         {
-          "id": "att-0076",
+          "id": "att-007d",
           "name": "X-Force-Error: 503 → S3 XML error",
           "request": {
             "method": "GET",
@@ -11179,11 +11530,11 @@
       "description": "The file pool as an S3 bucket (path-style). Requests use Postman's AWS Signature auth with {{s3AccessKeyId}}, {{s3SecretAccessKey}} and {{s3Region}}, independent of {{authMode}}."
     },
     {
-      "id": "att-007a",
+      "id": "att-007h",
       "name": "Headers & inspector",
       "item": [
         {
-          "id": "att-0078",
+          "id": "att-007f",
           "name": "Request id echo",
           "request": {
             "method": "GET",
@@ -11223,7 +11574,7 @@
           ]
         },
         {
-          "id": "att-0079",
+          "id": "att-007g",
           "name": "Inspector catch-all",
           "request": {
             "method": "POST",

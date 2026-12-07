@@ -1187,6 +1187,33 @@
           ],
         };
       })(),
+      'protocols.mcp-retail': (() => {
+        const M = 'io.modelcontextprotocol/';
+        const meta = { [`${M}protocolVersion`]: '2026-07-28', [`${M}clientCapabilities`]: {} };
+        const rpc = (method, params = {}) => plain('POST', '/mcp/retail', {
+          json: { jsonrpc: '2.0', id: 1, method, params: { ...params, _meta: meta } },
+          headers: { Accept: 'application/json, text/event-stream', 'MCP-Protocol-Version': '2026-07-28', 'Mcp-Method': method, ...(params.name || params.uri ? { 'Mcp-Name': params.name || params.uri } : {}) },
+        });
+        return {
+          title: 'Retail MCP server',
+          purpose: 'A second, small MCP server named mcp-retail-server (0.1.0): retail customer service with six tools, policy resources and prompts. It is open by default, so when a gateway exposes it as a secure proxy, the security the gateway adds is the visible difference.',
+          steps: [
+            `Give the gateway (or an MCP client) the server URL \`${B}/mcp/retail\`. With mcpRetailAuth \`none\` (the default) it needs no credentials whatever the auth mode is; \`lab\` puts it behind the active auth mode like /mcp (the curls below then need those credentials added).`,
+            'Tools: track_order and cancel_my_order (order numbers like ORD-10001 to ORD-10006, one per status), check_product_availability (productId, sku or a name query, and a quantity), return_policy, shipping_policy and contact_support (returns a ticket number).',
+            'Availability reads the same products as /v1/products, so a PATCH to a product\'s stockQty shows up at once. Orders are canned: the same number always gives the same order and nothing is stored, so a room full of people can cancel the same order.',
+            'Resources: retail://policies/returns, retail://policies/shipping, retail://support/contact, retail://orders/samples; templates retail://orders/{orderId} and retail://products/{productId}/availability. Prompts: order_status_update, help_with_return, product_recommendation.',
+            'Both protocol eras work as on /mcp (2026-07-28, and initialize for 2025-xx clients). Rate limiting, required headers and chaos (X-Force-MCP-Error too) still apply.',
+          ],
+          curls: [
+            ['List the tools', rpc('tools/list')],
+            ['Track an order', rpc('tools/call', { name: 'track_order', arguments: { orderId: 'ORD-10003' } })],
+            ['Check availability', rpc('tools/call', { name: 'check_product_availability', arguments: { productId: 1, quantity: 2 } })],
+            ['Cancel an order (nothing is stored)', rpc('tools/call', { name: 'cancel_my_order', arguments: { orderId: 'ORD-10001', reason: 'changed my mind' } })],
+            ['Read the return policy resource', rpc('resources/read', { uri: 'retail://policies/returns' })],
+            ['Legacy client: initialize', plain('POST', '/mcp/retail', { json: { jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'curl', version: '1' } } }, headers: { Accept: 'application/json, text/event-stream' }, include: true })],
+          ],
+        };
+      })(),
       'protocols.mcp-settings': {
         title: 'MCP settings',
         purpose: 'Turn the MCP server on or off, make it read-only, choose JSON or streamed answers, and decide how strict it is about headers and which protocol versions it serves.',

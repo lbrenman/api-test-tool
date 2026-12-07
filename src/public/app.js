@@ -1456,6 +1456,17 @@
             h('div', { class: 'small muted' }, `Tools search, read and ${sval('mcpAllowWrites') ? 'change' : '(writes are off) do not change'} employees, products, departments, categories and files; resources (att://…) and prompts too. Credentials: the active auth mode (${CURL?.mode || 'none'}).`))),
       h('div', { class: 'card' }, titled('MCP settings', 'protocols.mcp-settings'),
         settingsForm(['mcpEnabled', 'mcpAllowWrites', 'mcpResponseMode', 'mcpValidateHeaders', 'mcpLegacy', 'mcpSessionTtlMinutes', 'mcpKeepAliveSeconds'], { onSaved: () => route() }))));
+    // The retail customer-service server (/mcp/retail): open by default, for gateway/proxy demos.
+    const retailOn = on && !!sval('mcpRetailEnabled');
+    el.append(h('div', { class: 'card' }, titled('Retail MCP server (mcp-retail-server)', 'protocols.mcp-retail'),
+      h('div', { class: 'grid cols-2' },
+        !retailOn ? h('p', { class: 'muted' }, 'The retail server is off (it needs both mcpEnabled and mcpRetailEnabled).')
+          : h('div', { class: 'stack' },
+            h('div', { class: 'kv' },
+              h('div', null, 'Endpoint'), h('div', null, h('code', null, `${base}/mcp/retail`), ' ', h('button', { class: 'small', onclick: () => copy(`${base}/mcp/retail`) }, 'copy')),
+              h('div', null, 'Credentials'), h('div', null, sval('mcpRetailAuth') === 'lab' ? `the active auth mode (${CURL?.mode || 'none'})` : 'none (open; a gateway in front adds the security)')),
+            h('div', { class: 'small muted' }, 'Six tools: cancel_my_order, check_product_availability, contact_support, return_policy, shipping_policy, track_order. Availability reads the products above; orders (ORD-10001 to ORD-10006, or any ORD- plus five digits) are canned and nothing is stored, so many people can use the same orders at once. Policy resources, order and product templates, and three prompts too.')),
+        settingsForm(['mcpRetailEnabled', 'mcpRetailAuth'], { onSaved: () => route() }))));
     if (!on) return;
 
     const era = h('select', { 'aria-label': 'Protocol version' }, [MODERN, ...(sval('mcpLegacy') ? ['2025-11-25', '2025-06-18', '2025-03-26'] : [])].map((v) => h('option', { value: v }, v === MODERN ? `${v} (stateless)` : `${v} (session)`)));
@@ -2749,6 +2760,7 @@
           ['/odata/v4, /odata/v4/$metadata', 'OData v4 (JSON) over the same data: query options, paging with @odata.nextLink, navigation and CRUD. $metadata is always open.'],
           ['/graphql, /graphql/schema.graphql', 'GraphQL over the same data: queries (offset pages and Relay connections), mutations, and a changes subscription over WebSocket (graphql-transport-ws). GraphiQL in a browser; the SDL is always open.'],
           ['/llm, /llm/v1/{chat/completions|embeddings|models}', 'OpenAI-compatible mock LLM: vague answers, tool calls and JSON output, streaming, and random token usage. Point an OpenAI client at base URL /llm/v1 with the active auth mode\'s credentials.'],
+          ['/mcp/retail', 'Retail customer-service MCP server (mcp-retail-server 0.1.0): order, availability, policy and support tools for gateway/proxy demos. Open by default (mcpRetailAuth); orders are canned.'],
           ['/mcp, /.well-known/oauth-protected-resource/mcp', 'Mock MCP server (Streamable HTTP): tools, resources and prompts over the same data. Protocol 2026-07-28 (stateless) and 2025-11-25/06-18/03-26 clients that initialize a session. The protected resource metadata points OAuth-capable MCP clients at the built-in OAuth server.'],
           ['/a2a, /a2a/rest/…, /a2a/v0.3, /.well-known/agent-card.json', 'Mock A2A agent: answers questions about the same data as tasks with artifacts. A2A 1.0 over JSON-RPC (/a2a, header A2A-Version: 1.0) and HTTP+JSON (/a2a/rest), and 0.3 JSON-RPC (/a2a/v0.3, or /a2a without the header). The Agent Card is always open.'],
           ['/files, /files/{key} (the S3 bucket name)', 'S3-compatible API over the file pool: path-style, signed with AWS Signature V4 using the S3 API keys (a signed GET / is ListBuckets). The bucket name is a setting.'],

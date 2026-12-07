@@ -452,6 +452,23 @@ const mcpFolder = folder('MCP server', [
   req('Legacy: the ended session → 404', 'POST', '/mcp', { headers: legacyH(), body: json({ jsonrpc: '2.0', id: 3, method: 'tools/list' }), tests: [status(404), rpcErr(-32001)] }),
 ], 'Mock MCP server at /mcp: protocol 2026-07-28 requests (with the required headers) and a 2025-11-25 session. Uses the active auth mode.');
 
+// ---------------------------------------------------------------- Retail MCP server
+// /mcp/retail is open by default (MCP_RETAIL_AUTH=none), so the collection auth leaves it alone in every mode.
+const retailReq = (title, method, params = {}, tests = []) => req(title, 'POST', '/mcp/retail', {
+  headers: mcpH(method, params.name || params.uri),
+  body: json({ jsonrpc: '2.0', id: 1, method, params: { ...params, _meta: MCP_META } }),
+  tests: [status(200), ...tests],
+});
+const retailFolder = folder('Retail MCP server', [
+  req('Legacy: initialize names mcp-retail-server', 'POST', '/mcp/retail', { headers: { 'Content-Type': 'application/json', Accept: 'application/json, text/event-stream' }, body: json({ jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'postman', version: '1' } } }),
+    tests: [status(200), "pm.test('mcp-retail-server 0.1.0 with a session', () => { const r = pm.response.json().result; pm.expect(r.serverInfo.name).to.eql('mcp-retail-server'); pm.expect(r.serverInfo.version).to.eql('0.1.0'); pm.expect(pm.response.headers.get('Mcp-Session-Id')).to.be.ok; });"] }),
+  retailReq('tools/list (no credentials)', 'tools/list', {}, ["pm.test('the six retail tools', () => pm.expect(pm.response.json().result.tools.map((t) => t.name).sort()).to.eql(['cancel_my_order', 'check_product_availability', 'contact_support', 'return_policy', 'shipping_policy', 'track_order']));"]),
+  retailReq('track_order', 'tools/call', { name: 'track_order', arguments: { orderId: 'ORD-10003' } }, ["pm.test('shipped with tracking', () => { const s = pm.response.json().result.structuredContent; pm.expect(s.status).to.eql('shipped'); pm.expect(s.trackingNumber).to.be.a('string'); });"]),
+  retailReq('check_product_availability', 'tools/call', { name: 'check_product_availability', arguments: { productId: 1 } }, ["pm.test('product 1 from the lab data', () => { const s = pm.response.json().result.structuredContent; pm.expect(s.productId).to.eql(1); pm.expect(s.status).to.be.oneOf(['in_stock', 'low_stock', 'out_of_stock', 'discontinued']); });"]),
+  retailReq('cancel_my_order (canned)', 'tools/call', { name: 'cancel_my_order', arguments: { orderId: 'ORD-10001' } }, ["pm.test('cancelled', () => pm.expect(pm.response.json().result.structuredContent.cancelled).to.eql(true));"]),
+  retailReq('resources/read return policy', 'resources/read', { uri: 'retail://policies/returns' }, ["pm.test('markdown policy', () => pm.expect(pm.response.json().result.contents[0].text).to.include('# Return policy'));"]),
+], 'Retail customer-service MCP server at /mcp/retail (mcp-retail-server 0.1.0). Open by default: no credentials in any auth mode.');
+
 // ---------------------------------------------------------------- MCP tool access control
 // The same requests make the "Tool access control (MCP)" folder of the main collection and the standalone
 // Tool-Access-Control collection. They call {{rootUrl}} (the server root: the demo profile is /p/tool-acl, and the
@@ -617,7 +634,7 @@ const collection = {
     { listen: 'test', script: { type: 'text/javascript', exec: collectionTest } },
   ],
   variable: [{ key: 'cachedToken', value: '' }, { key: 'cachedTokenExp', value: '0' }],
-  item: [platform, oauth, assertions, cimdFolder, mtlsFolder, authFolder, crud, query, pagination, chaos, files, soapFolder, sseFolder, llmFolder, mcpFolder, toolAclFolder, a2aFolder, graphqlFolder, odataFolder, s3Folder, misc],
+  item: [platform, oauth, assertions, cimdFolder, mtlsFolder, authFolder, crud, query, pagination, chaos, files, soapFolder, sseFolder, llmFolder, mcpFolder, retailFolder, toolAclFolder, a2aFolder, graphqlFolder, odataFolder, s3Folder, misc],
 };
 
 const environment = {
