@@ -87,6 +87,11 @@ class OAuthService {
   close() { clearInterval(this.pruneTimer); }
 
   issuer(req) { return this.ctx.settings.get('jwtIssuer') || this.ctx.baseUrl.root(req); } // one server for every profile
+  // Issuers a token may carry: this request's, plus the main URL and every PUBLIC_BASE_URL_ALIASES entry (one server, several names).
+  issuers(req) {
+    if (this.ctx.settings.get('jwtIssuer')) return [this.issuer(req)];
+    return [...new Set([this.issuer(req), this.ctx.baseUrl.primary(req), ...this.ctx.baseUrl.aliases()])];
+  }
 
   audience() { return this.ctx.settings.get('jwtAudience'); }
 
@@ -687,7 +692,7 @@ class OAuthService {
       key = jose.createLocalJWKSet(jwks);
     }
     const root = this.ctx.baseUrl.root(req);
-    const audiences = [...new Set([this.issuer(req), `${root}/oauth/token`, `${this.ctx.baseUrl(req)}/oauth/token`, `${root}${req.path}`, `${this.ctx.baseUrl.mtls(req)}/oauth/token`])];
+    const audiences = [...new Set([...this.issuers(req), `${root}/oauth/token`, ...[this.ctx.baseUrl.primary(req), ...this.ctx.baseUrl.aliases()].map((b) => `${b}/oauth/token`), `${this.ctx.baseUrl(req)}/oauth/token`, `${root}${req.path}`, `${this.ctx.baseUrl.mtls(req)}/oauth/token`])];
     let payload;
     try {
       ({ payload } = await jose.jwtVerify(jwt, key, { algorithms: [header.alg], audience: audiences, clockTolerance: 30, requiredClaims: ['exp', 'jti'] }));
@@ -829,7 +834,7 @@ class OAuthService {
     if (resource === undefined || resource === null || resource === '') return undefined;
     const r = Array.isArray(resource) ? resource[0] : String(resource);
     const base = this.ctx.baseUrl.root(req); // any resource on this server, including inside a profile (/p/<name>/mcp)
-    const bases = [base, ...(this.ctx.settings.get('mtlsEnabled') ? [this.ctx.baseUrl.mtls(req)] : [])];
+    const bases = [base, this.ctx.baseUrl.primary(req), ...this.ctx.baseUrl.aliases(), ...(this.ctx.settings.get('mtlsEnabled') ? [this.ctx.baseUrl.mtls(req)] : [])];
     const external = this.externalResources();
     let ok = false;
     try {
@@ -894,7 +899,7 @@ class OAuthService {
   }
 
   async verifyAccess(req, token) {
-    const { payload, header } = await this.ctx.keys.verify(token, { issuer: this.issuer(req), audience: this.audience() });
+    const { payload, header } = await this.ctx.keys.verify(token, { issuer: this.issuers(req), audience: this.audience() });
     if (payload.jti && this.revoked.has(payload.jti)) throw new Error('Token has been revoked');
     return { payload, header };
   }

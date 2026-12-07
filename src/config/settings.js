@@ -11,6 +11,7 @@ const DEFS = [
   // ---- server (restart required) ----
   { key: 'port', env: 'PORT', def: 3000, type: 'int', section: 'server', restart: true, desc: 'HTTP port' },
   { key: 'publicBaseUrl', env: 'PUBLIC_BASE_URL', def: '', type: 'string', section: 'server', desc: 'Public base URL (blank = auto-detect)' },
+  { key: 'publicBaseUrlAliases', env: 'PUBLIC_BASE_URL_ALIASES', def: '', type: 'string', section: 'server', desc: 'More public URLs for this server, comma separated (e.g. a temporary CDN name for an event). A request that arrives under one (X-Public-Host, X-Forwarded-Host or Host) sees it as the base URL and OAuth issuer; tokens from any listed name are accepted. Remove an alias to stop its tokens working. Blank = none' },
   { key: 'adminPassword', env: 'ADMIN_PASSWORD', def: '', type: 'string', section: 'server', restart: true, secret: true, desc: 'Dashboard password (env only)' },
   { key: 'logLevel', env: 'LOG_LEVEL', def: 'info', type: 'enum', options: ['debug', 'info', 'warn', 'error'], section: 'server' },
   { key: 'corsOrigins', env: 'CORS_ORIGINS', def: '*', type: 'string', section: 'server', desc: 'Comma list of allowed origins, or *' },

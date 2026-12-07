@@ -134,6 +134,9 @@ Leor also runs a Fly.io copy by hand (`fly deploy`), not from CI; see `docs/deci
   context, so `protocolStack` re-enters it (`rescope`) before auth. `src/services/profiles.js` lists the keys a profile
   may set (per-request behaviour only). `baseUrl(req)` is the profile's base (and the mTLS root on the TLS listener);
   `baseUrl.root(req)` is the server itself (OAuth issuer, dashboard); `baseUrl.mtls(req)` is the mTLS listener's URL.
+  `PUBLIC_BASE_URL_ALIASES` gives the server more public names: `root(req)` returns the alias the request came in on
+  (`X-Public-Host`, `X-Forwarded-Host`, `Host`), `baseUrl.primary(req)` ignores aliases, and `oauth.issuers(req)` (used to
+  verify tokens) accepts the main URL and every alias. A new URL-dependent check should accept all of them too.
   The dashboard, `/app` and `/admin` are global only.
 - **OAuth client auth:** `src/services/oauth.js` `authenticateClient` covers secrets, RFC 7523 assertions
   (`authenticateAssertion`; `jti` replay cache, `aud` = issuer or a token URL incl. profile and mTLS aliases) and

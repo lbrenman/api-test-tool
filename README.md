@@ -186,6 +186,7 @@ Settings marked **restart** can only be set through the environment.
 |---|---|---|
 | `PORT` | `3000` | restart |
 | `PUBLIC_BASE_URL` | auto | Auto-detect order: this value, then Codespaces (`CODESPACE_NAME` + `GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN`), then Fly (`FLY_APP_NAME`.fly.dev), then Render (`RENDER_EXTERNAL_URL`), then `X-Forwarded-*` headers. Used in `Location`, links, OpenAPI `servers` and presigned URLs. |
+| `PUBLIC_BASE_URL_ALIASES` | blank | More public URLs for the same server, comma separated, e.g. a temporary CDN name for an event. A request whose `X-Public-Host` (for an edge that rewrites `Host`, such as CloudFront), `X-Forwarded-Host` or `Host` names a listed host sees that URL as its base URL and OAuth issuer, so metadata, redirects and links match the name the client used. Tokens issued under any listed name (or the main URL) are accepted under all of them; remove an alias to stop its tokens working. Unlisted names are ignored. |
 | `ADMIN_PASSWORD` | — | restart. Protects `/dashboard` and `/admin/api/*` with a session cookie, plus HTTP Basic (any username) for scripts. **Set it on any public deployment.** A warning is logged when it is empty. |
 | `LOG_LEVEL` | `info` | `debug`, `info`, `warn`, `error` |
 | `CORS_ORIGINS` | `*` | Comma list of origins, or `*` |
@@ -1596,6 +1597,7 @@ npm run postman        # Newman across all auth modes (-- --profiles: through /p
 |---|---|
 | External caller can't reach the Codespace | The port must be **public**. Run `gh codespace ports visibility 3000:public -c $CODESPACE_NAME`, or set it in the Ports tab. |
 | `Location` headers or OpenAPI `servers` show the wrong host | Set `PUBLIC_BASE_URL`. Behind a proxy, make sure it sends `X-Forwarded-Proto` and `X-Forwarded-Host`. |
+| A second public name (CDN, temporary event URL) shows the main URL as OAuth issuer, so MCP clients reject it | List it in `PUBLIC_BASE_URL_ALIASES`. If the edge sends its own origin name as `Host` (CloudFront), have it add `X-Public-Host: <public name>`. |
 | Dashboard asks for a password you never set | `ADMIN_PASSWORD` is set in the environment (on Render, `generateValue` creates one; read it in the Render dashboard). |
 | `better-sqlite3` fails to install | Use Node 22 (prebuilt binaries); in containers the Dockerfile installs the build tools. Or use `DB_DRIVER=postgres`. |
 | Data disappears after a redeploy | There's no volume. Mount `/data`, or use Postgres + S3. |
